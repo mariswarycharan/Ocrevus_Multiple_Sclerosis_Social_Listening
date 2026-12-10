@@ -153,7 +153,7 @@ LOW_CONFIDENCE_THRESHOLD = 0.75       # rows below go to "Low Confidence Review"
 DRUG_MENTIONS_INCLUDE_NON_MS_USE = False
 
 INPUT_COLUMNS_TO_KEEP: Optional[List[str]] = ['Post ID', 'Group_ID','Repeated_Count', 'SenderUserId', 'SenderScreenName' ,'SenderProfileLink', 'Sender Followers Count'
-         , 'SenderInfluencerScore', 'SenderAge', 'SenderGender', 'CreatedTime','CountryCode','Message' ,'Sentiment',]
+         , 'SenderInfluencerScore', 'SenderAge', 'SenderGender', 'CreatedTime','CountryCode',  'Retweets','Message' ,'Sentiment',]
 
 # ------------------------------------------------------------ 2. BUCKETS ----
 BUCKETS = {
@@ -2082,8 +2082,8 @@ def selftest(verbose: bool = True) -> bool:
 # ----------------------------------------------------------------------------
 def main() -> int:
     # ============================ YOUR INPUTS ============================
-    INPUT_FILE = r"Output/Entire data output/Splited_unique_duplicate_twitter_data_MS.xlsx"   # .xlsx / .xls / .csv
-    OUTPUT_FILE = r"Output/Entire data output/Unique_twiter_data_only_for_MS_classified.xlsx"
+    INPUT_FILE = r"Data/Unique_twitter_data_alone_MS.xlsx"    # .xlsx / .xls / .csv
+    OUTPUT_FILE = r"Output/Unique_twiter_data_only_for_MS_classified.xlsx"
     TEXT_COLUMN = "Message"              # e.g. "Post Content"; None = auto-detect
     SHEET_NAME = "Unique"                # None -> first sheet
     MAX_ROWS = None                      # e.g. 100 for a quick trial run

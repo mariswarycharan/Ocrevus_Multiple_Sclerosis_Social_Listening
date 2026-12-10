@@ -71,8 +71,8 @@ from rapidfuzz.distance import Indel
 # =========================================================================
 # EDIT THESE PATHS
 # =========================================================================
-INPUT_FILE_PATH = r"Sprinklr_Raw_Data_Month_Wise\Consolidated_Master_Data.xlsx"
-OUTPUT_FILE_PATH = "Output/Entire data output/Splited_unique_duplicate_twitter_data_MS.xlsx"   # the 3-tab result file
+INPUT_FILE_PATH = r"Sprinklr_Raw_Data_Month_Wise\Consolidated_Master_Twitter_Data_MS_From_Sprinklr.xlsx"
+OUTPUT_FILE_PATH = "Data/Unique_duplicate_Splitted_twitter_data_MS.xlsx"   # the 3-tab result file
 SHEET_NAME = 0   # Excel input only: sheet name (e.g. "Sheet1") or 0 = first sheet
 # =========================================================================
 

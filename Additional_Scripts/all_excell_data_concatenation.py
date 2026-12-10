@@ -16,38 +16,67 @@ import os
 import pandas as pd
 
 # ============================ GLOBAL SETTINGS ==============================
-INPUT_FOLDER      = r"Output\Entire data output\Sample_data_5000_result_folder"                        # folder having only Excel files
-OUTPUT_FILE       = r"Output\Entire data output\Sample_data_5000_result_folder\Output_5000_row_Master_Data.xlsx"  # final consolidated file
+INPUT_FOLDER      = r"Sprinklr_Raw_Data_Month_Wise\Unzipped folder data"                        # folder having only Excel files
+OUTPUT_FILE       = r"Sprinklr_Raw_Data_Month_Wise\Consolidated_Master_Twitter_Data_MS_From_Sprinklr.xlsx"  # final consolidated file
 
 ID_COLUMN_NAME    = "S.No."        # serial-number column added as first column
 SHEET_TO_READ     = 0                # 0 = first sheet of every workbook
 OUTPUT_SHEET_NAME = "Master Data"    # sheet name in the output file
 EXCEL_EXTENSIONS  = (".xlsx", ".xlsm", ".xls")
 EXCEL_ROW_LIMIT   = 104857600          # max rows allowed in one Excel sheet
+
+# Exact monthly order for consolidation (Extracted exactly as requested)
+MONTHLY_FILE_ORDER = [
+    "01 January 2026 - 31 January 2026",
+    "01 February 2026 - 31 March 2026",
+    "01 April 2026 - 30 April 2026",
+    "01 May 2026 - 31 May 2026",
+    "01 June 2026 - 30 June 2026",
+    "01 July 2026 - 31 July 2026",
+    "01 August 2026 - 31 August 2026",
+    "01 September 2026 - 30 September 2026",
+    "01 October 2026 - 31 October 2026",
+    "01 November 2026 - 30 November 2026",
+    "01 December 2026 - 31 December 2026",
+]
 # ===========================================================================
 
 
 def get_excel_files(folder_path):
-    """Return a sorted list of all Excel files present in the given folder."""
+    """
+    Return a list of Excel files in the exact order specified by MONTHLY_FILE_ORDER.
+    Matches the base names from the list to the actual files in the folder.
+    """
     if not os.path.isdir(folder_path):
         raise NotADirectoryError(f"Input folder not found: {folder_path}")
 
     output_abs = os.path.abspath(OUTPUT_FILE)
+    
+    # Get all actual files present in the folder
+    all_files_in_folder = os.listdir(folder_path)
+    
     files = []
-
-    for file_name in sorted(os.listdir(folder_path)):
-        full_path = os.path.join(folder_path, file_name)
-
-        if not os.path.isfile(full_path):                 # skip sub-folders
-            continue
-        if file_name.startswith("~$"):                    # skip Excel temp/lock files
-            continue
-        if not file_name.lower().endswith(EXCEL_EXTENSIONS):
-            continue
-        if os.path.abspath(full_path) == output_abs:      # skip our own output file
-            continue
-
-        files.append(full_path)
+    
+    # Iterate through the custom monthly order list
+    for target_name in MONTHLY_FILE_ORDER:
+        matched_file = None
+        
+        # Search for the matching file in the folder
+        for file_name in all_files_in_folder:
+            # Check if the file starts with the target name and has a valid Excel extension
+            if file_name.lower().startswith(target_name.lower()) and file_name.lower().endswith(EXCEL_EXTENSIONS):
+                full_path = os.path.join(folder_path, file_name)
+                
+                # Apply standard filters (skip temp files, skip output file itself)
+                if os.path.isfile(full_path) and not file_name.startswith("~$"):
+                    if os.path.abspath(full_path) != output_abs:
+                        matched_file = full_path
+                        break  # Stop searching once we find the match for this month
+        
+        if matched_file:
+            files.append(matched_file)
+        else:
+            print(f"[WARN] File matching '{target_name}' was not found in the input folder.")
 
     return files
 
@@ -140,10 +169,10 @@ def main():
     files = get_excel_files(INPUT_FOLDER)
 
     if not files:
-        print("No Excel files found in the input folder. Nothing to do.")
+        print("No Excel files found in the input folder matching the monthly order. Nothing to do.")
         return
 
-    print(f"Excel files found : {len(files)}\n")
+    print(f"Excel files found in order : {len(files)}\n")
     master_df = consolidate(files)
     save_output(master_df)
 

@@ -1,6 +1,8 @@
-Output/
+Output/previous_runs_output/
+Output/Entire data output/
+
 Testing/
-Data/
+Data/previous_input/
 __pycache__/
 .env
 venv_topic_modeling/
