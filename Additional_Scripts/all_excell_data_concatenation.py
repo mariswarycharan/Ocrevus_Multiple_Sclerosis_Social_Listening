@@ -16,10 +16,10 @@ import os
 import pandas as pd
 
 # ============================ GLOBAL SETTINGS ==============================
-INPUT_FOLDER      = r"Sprinklr_Raw_Data_Month_Wise\Unzipped folder data"                        # folder having only Excel files
-OUTPUT_FILE       = r"Sprinklr_Raw_Data_Month_Wise\Consolidated_Master_Data.xlsx"  # final consolidated file
+INPUT_FOLDER      = r"Output\Entire data output\Sample_data_5000_result_folder"                        # folder having only Excel files
+OUTPUT_FILE       = r"Output\Entire data output\Sample_data_5000_result_folder\Output_5000_row_Master_Data.xlsx"  # final consolidated file
 
-ID_COLUMN_NAME    = "Post ID"        # serial-number column added as first column
+ID_COLUMN_NAME    = "S.No."        # serial-number column added as first column
 SHEET_TO_READ     = 0                # 0 = first sheet of every workbook
 OUTPUT_SHEET_NAME = "Master Data"    # sheet name in the output file
 EXCEL_EXTENSIONS  = (".xlsx", ".xlsm", ".xls")

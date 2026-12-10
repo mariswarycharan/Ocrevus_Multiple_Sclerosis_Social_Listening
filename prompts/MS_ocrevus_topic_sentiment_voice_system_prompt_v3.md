@@ -284,7 +284,7 @@ A2: "This is so sad, hope she gets answers 💔 x.com/somepage/status…"
     "Ocrevus_Sentiment": "Negative",
     "Competitor_Sentiment": "Positive",
     "MS_Sentiment": "Positive",
-    "Topic": "4. Switching & Competitor Comparison",
+    "Topic": "Switching & Competitor Comparison",
     "Theme": "Ocrevus to Kesimpta Switch",
     "Justification": "The author left Ocrevus for Kesimpta because benefit wore off before each infusion, so the switch is the main point. Topic 1 was close because of the wearing-off, but that is the reason for the switch. Losing a patient is negative for Ocrevus; gaining a satisfied patient is positive for Kesimpta."
   }},
@@ -293,7 +293,7 @@ A2: "This is so sad, hope she gets answers 💔 x.com/somepage/status…"
     "Ocrevus_Sentiment": "",
     "Competitor_Sentiment": "",
     "MS_Sentiment": "Neutral",
-    "Topic": "12. Non-MS / Noise",
+    "Topic": "Non-MS / Noise",
     "Theme": "Reaction Without MS Context",
     "Justification": "The author reacts to an unseen linked post. The visible text names no MS, MS drug or person's MS, so nothing connects it to multiple sclerosis and no other topic can be supported."
   }}
