@@ -4,13 +4,13 @@
     python entity_pipeline.py posts.csv --health-check     # check keys, API, input and output, then exit
     python entity_pipeline.py posts.csv                    # asks which batch to run
     python entity_pipeline.py posts.csv --batch 2          # no menu
-    python entity_pipeline.py output/errors_0_5000.csv     # re-run failed posts after fixing them
+    python entity_pipeline.py output/posts_0_5000_errors.csv   # re-run failed posts after fixing them
     python entity_pipeline.py posts.csv --dry-run          # fake answers, no API calls
 
 Input: .csv .tsv .json .jsonl or .xlsx. Output, in output/:
-    results_<start>_<end>.csv          classified posts
-    errors_<start>_<end>.csv           failed posts, same columns as the input
-    errors_<start>_<end>_reasons.csv   why each one failed
+    posts_0_5000.csv                   classified posts: every input column + 3 new ones
+    posts_0_5000_errors.csv            failed posts, same columns as the input
+    posts_0_5000_errors_reasons.csv    why each one failed
 Every answer is saved at once; running the same command again continues where it stopped.
 
 Entity Bucket   one Gemini Decisions API call per post (3 yes/no checks, combined in code)
@@ -143,12 +143,7 @@ BUCKETS = [FOCUS, BOTH, COMP, GENERAL, NOISE]
 CHECKS = ["names_focus_drug", "names_approved_competitor", "about_disease"]
 
 
-def prob_column(bucket: str) -> str:
-    return "prob_" + re.sub(r"[^a-z0-9]+", "_", bucket.lower()).strip("_")
-
-
-OUTPUT_COLUMNS = ["post_id", "post_content", "entity_bucket", "drugs_mentioned"] + \
-                 [prob_column(b) for b in BUCKETS]
+NEW_COLUMNS = ["entity_bucket", "drug_mentions", "bucket_probabilities"]    # added after the input columns
 
 
 def score_buckets(answers: dict) -> tuple[str, dict[str, float]]:
@@ -280,11 +275,10 @@ def clean(text: str) -> str:
 # =============================================================================
 # BATCHES
 # =============================================================================
-RETRY_FILE_RE = re.compile(r"errors_(\d+)_(\d+)(?:_retry(\d+))?$")
+RETRY_FILE_RE = re.compile(r"(.+_\d+_\d+)(?:_retry(\d+))?_errors$")
 
 
-def batch_ranges(total: int, parts: int) -> list[tuple[int, int]]:
-    size = -(-total // parts)
+def batch_ranges(total: int, size: int) -> list[tuple[int, int]]:
     return [(s, min(s + size, total)) for s in range(0, total, size)]
 
 
@@ -307,11 +301,11 @@ def choose_batch(ranges: list[tuple[int, int]], asked: int | None) -> tuple[int,
 
 
 def batch_name(path: Path, start: int, end: int) -> str:
-    """'0_5000', or '0_5000_retry1' when the input is the error file of an earlier run."""
-    m = RETRY_FILE_RE.search(path.stem)
+    """posts.csv -> 'posts_0_5000'; its error file posts_0_5000_errors.csv -> 'posts_0_5000_retry1'."""
+    m = RETRY_FILE_RE.fullmatch(path.stem)
     if m:
-        return f"{m.group(1)}_{m.group(2)}_retry{int(m.group(3) or 0) + 1}"
-    return f"{start}_{end}"
+        return f"{m.group(1)}_retry{int(m.group(2) or 0) + 1}"
+    return f"{path.stem}_{start}_{end}"
 
 
 # =============================================================================
@@ -654,12 +648,12 @@ def write_csv(path: Path, header: list[str], rows: list[list], final: bool) -> P
 
 
 class BatchOutput:
-    """Collects finished rows and writes results_<batch>.csv and errors_<batch>.csv."""
+    """Collects finished rows and writes <batch>.csv and <batch>_errors.csv."""
 
     def __init__(self, folder: Path, name: str, data: Dataset, store: Store, source: str):
         self.data, self.store, self.source = data, store, source
-        self.results_path, self.errors_path = folder / f"results_{name}.csv", folder / f"errors_{name}.csv"
-        self.reasons_path = folder / f"errors_{name}_reasons.csv"
+        self.results_path, self.errors_path = folder / f"{name}.csv", folder / f"{name}_errors.csv"
+        self.reasons_path = folder / f"{name}_errors_reasons.csv"
         self.results: dict[int, list] = {}
         self.errors: dict[int, str] = {}
         self.saved_at = time.monotonic()
@@ -667,7 +661,7 @@ class BatchOutput:
         for path in (self.results_path, self.errors_path):
             self._keep_if_not_ours(path)
         if not self.results_path.exists():               # create it with its headers before the first row
-            self._write(self.results_path, OUTPUT_COLUMNS, [], final=True)
+            self._write(self.results_path, data.columns + NEW_COLUMNS, [], final=True)
 
     def _keep_if_not_ours(self, path: Path) -> None:
         """Rename a file from another input, or one edited by hand, instead of overwriting it."""
@@ -687,8 +681,8 @@ class BatchOutput:
         if "answers" in result:
             bucket, probs = score_buckets(result["answers"])
             raw = self.data.text(i)
-            self.results[i] = [self.data.post_id(i), raw, bucket, drug_mentions(raw)] + \
-                              [round(probs[b], 4) for b in BUCKETS]
+            self.results[i] = [*self.data.rows[i], bucket, drug_mentions(raw),
+                               json.dumps({b: round(probs[b], 4) for b in BUCKETS}, ensure_ascii=False)]
         elif "blocked" in result:
             self.errors[i] = f"blocked by Google's content filter ({result['blocked']})"
         else:
@@ -704,7 +698,7 @@ class BatchOutput:
         return used
 
     def save(self, final: bool = True) -> Path:
-        path = self._write(self.results_path, OUTPUT_COLUMNS,
+        path = self._write(self.results_path, self.data.columns + NEW_COLUMNS,
                            [self.results[i] for i in sorted(self.results)], final)
         if self.errors:
             order = sorted(self.errors)
@@ -874,12 +868,12 @@ def check_output(folder: Path, name: str | None) -> None:
     """Create the folders and prove that files can be written. `name`: the batch, or None for all files."""
     try:
         (folder / ".state").mkdir(parents=True, exist_ok=True)
-        write_csv(folder / f"write_test_{os.getpid()}.csv", OUTPUT_COLUMNS, [], final=True).unlink()
+        write_csv(folder / f"write_test_{os.getpid()}.csv", NEW_COLUMNS, [], final=True).unlink()
         if shutil.disk_usage(folder).free < 200_000_000:
             raise SetupError(f"Less than 200 MB free on the disk of {folder}")
     except OSError as e:
         raise SetupError(f"Cannot write to {folder}: {e}") from None
-    files = [folder / f for f in (f"results_{name}.csv", f"errors_{name}.csv", f"errors_{name}_reasons.csv")] \
+    files = [folder / f for f in (f"{name}.csv", f"{name}_errors.csv", f"{name}_errors_reasons.csv")] \
         if name else sorted(folder.glob("*.csv"))
     for path in files:
         if path.exists():
@@ -995,7 +989,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Entity Bucket, bucket probabilities and Drug Mentions.")
     p.add_argument("input", type=Path, nargs="?", help=".csv, .tsv, .json, .jsonl or .xlsx file")
     p.add_argument("--batch", type=positive, help="batch number, to skip the menu")
-    p.add_argument("--parts", type=positive, default=5, help="how many batches to split the file into (5)")
+    p.add_argument("--parts", type=positive, help="split into this many equal batches (default: 5000 rows each)")
     p.add_argument("--limit", type=positive, help="only the first N rows of the batch")
     p.add_argument("--text-col", help="column with the post text (found automatically if omitted)")
     p.add_argument("--id-col", help="column with the post ID (found automatically if omitted)")
@@ -1017,11 +1011,11 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def pick_rows(args: argparse.Namespace, data: Dataset) -> tuple[int, int]:
     total = len(data.rows)
-    if args.batch is None and (total <= SINGLE_BATCH_ROWS or RETRY_FILE_RE.search(args.input.stem)):
+    if args.batch is None and (total <= SINGLE_BATCH_ROWS or RETRY_FILE_RE.fullmatch(args.input.stem)):
         start, end = 0, total                            # small file or error file: no menu needed
     else:
         print(f"{total} posts")
-        start, end = choose_batch(batch_ranges(total, args.parts), args.batch)
+        start, end = choose_batch(batch_ranges(total, -(-total // args.parts) if args.parts else SINGLE_BATCH_ROWS), args.batch)
     return start, min(end, start + args.limit) if args.limit else end
 
 
@@ -1062,7 +1056,7 @@ def run(args: argparse.Namespace) -> int:
         finally:
             store.close()
 
-    counts = Counter(row[2] for row in out.results.values())
+    counts = Counter(row[-3] for row in out.results.values())
     print()
     for b in BUCKETS:
         print(f"  {b:26s}{counts[b]:6d}")
