@@ -210,6 +210,8 @@ Mixed: choose the closing or strongest message (hardship told with hope is Posit
 SECTION E - HOW TO CHOOSE THE TOPIC
 =====
 
+Topic is MANDATORY for every post. Never "Unknown", "Untitled", "None", "N/A" or "". "Unknown" is a Speaker_Voice value only, never a Topic. If nothing fits, or the post is noise, spam, short, foreign-language or unclear, use "Non-MS / Noise".
+
 THE 12 TOPIC NAMES - copy one of these EXACTLY, character by character (VERY IMPORTANT):
 "Efficacy & Clinical Outcomes"
 "Safety, Side Effects & Tolerability"
@@ -367,7 +369,7 @@ Template:
     "Ocrevus_Sentiment": "<Positive | Negative | Neutral | empty string>",
     "Competitor_Sentiment": "<Positive | Negative | Neutral | empty string>",
     "MS_Sentiment": "<Positive | Negative | Neutral>",
-    "Topic": "<exact topic name without number>",
+    "Topic": "<one of the 12 topic names; never Unknown, None or empty>",
     "Theme": "<3-6 word theme>",
     "Justification": "<2-4 sentences>"
   }}
