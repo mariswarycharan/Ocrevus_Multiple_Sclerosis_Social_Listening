@@ -72,7 +72,7 @@ SHEET_NAME = "Sheet1"
 POST_ID_COLUMN = "Post ID"
 TEXT_COLUMN = "Message"
 OUTPUT_FILENAME = str(BASE_DIR / "Output" / "Entire data output/output.xlsx")
-PROMPT_FILE_PATH = str(BASE_DIR / "prompts" / "MS_ocrevus_topic_sentiment_voice_system_prompt_v3.md")
+PROMPT_FILE_PATH = str(BASE_DIR / "prompts" / "MS_ocrevus_topic_sentiment_voice_system_prompt_v4.md")
 
 
 # Optional metadata columns that are attached to each post inside the prompt.
