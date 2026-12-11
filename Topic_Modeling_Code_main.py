@@ -62,12 +62,12 @@ LLM_MODEL = "gemini-3.5-flash-lite"  # Active Gemini model on OpenAI-compatible 
 LLM_TEMPERATURE = 0.0
 LLM_TOP_P = None
 LLM_USE_JSON_MODE = False
-MAX_RETRIES = 2
+MAX_RETRIES = 5
 RETRY_DELAY_SECONDS = 5.0
 
 # File & dataset configuration
 BASE_DIR = Path(__file__).resolve().parent
-INPUT_FILENAME = str(BASE_DIR / "Data" / "Entire data output/Sample_data_5000_MS_classified.xlsx")
+INPUT_FILENAME = str(BASE_DIR / "Output" / "Unique_twitter_data_alone_MS_5000_10000.csv")
 SHEET_NAME = "Sheet1"
 POST_ID_COLUMN = "Post ID"
 TEXT_COLUMN = "Message"
@@ -113,7 +113,7 @@ START_BATCH = 1                     # 1-indexed batch number to start/resume fro
 INTER_REQUEST_DELAY_SECONDS = 2.0   # Delay between 1st & 2nd request in a pair (1-3s configurable)
 PAIR_DELAY_SECONDS = 10.0           # Pacing delay after each 2-batch pair before the next pair (10s)
 RETRY_SOLO_DELAY_SECONDS = 10.0     # Recovery pause before retrying a failed batch alone (10s)
-MAX_SOLO_RETRIES = 2                # Number of solo retry attempts for a failed batch
+MAX_SOLO_RETRIES = 5                # Number of solo retry attempts for a failed batch
 AUTO_SAVE_INTERVAL = 1              # Save Excel workbook after every pair (1 = continuous auto-save)
 
 
@@ -140,6 +140,11 @@ RETRY_SOURCE_TAB = "LLM Call Failed"
 # True  -> Post IDs that are already classified in Master Data are skipped (safe to re-run).
 # False -> every Post ID in the source tab is re-sent to the LLM and overwritten.
 RETRY_SKIP_ALREADY_CLASSIFIED = True
+
+
+# Folder where a SEPARATE reference Excel file is written for every retry run.
+# File name: retry_classification_results_run_<N>.xlsx  (N = retry run number)
+RETRY_SEPARATE_OUTPUT_DIR = str(BASE_DIR / "Output" / "Retry results")
 
 
 # ==============================================================================
@@ -1279,6 +1284,13 @@ def save_retry_results(
             except Exception:
                 pass
 
+    # ---- Separate reference Excel file for this retry run ----
+    separate_path = save_retry_results_separate_file(
+        df=df,
+        run_no=tabs["run_no"],
+        post_id_column=post_id_column,
+    )
+
     recovered = int((df["topics"].astype(str).str.strip() != "").sum())
 
     if stats["mismatches"]:
@@ -1300,6 +1312,61 @@ def save_retry_results(
         console.print(summary)
     elif is_checkpoint:
         console.print(f"[dim green]💾 Retry auto-saved: {recovered}/{len(df)} rows recovered, written to '{output_path.name}'[/dim green]")
+
+
+def save_retry_results_separate_file(
+    df: pd.DataFrame,
+    run_no: int,
+    post_id_column: str,
+) -> Path | None:
+    """
+    Save the classification results of THIS retry run into a separate Excel file
+    (for reference only). Master workbook is not touched.
+
+    Sheets:
+      - 'Retry Classified'     : rows the LLM classified in this retry run
+      - 'Retry Not Classified' : rows from this run that are still blank (failed again)
+    """
+    try:
+        out_dir = Path(RETRY_SEPARATE_OUTPUT_DIR)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / f"retry_classification_results_run_{run_no}.xlsx"
+
+        # Input columns first, then classification columns (drop the helper 'post_id' copy)
+        input_cols = [
+            c for c in df.columns
+            if c not in CLASSIFICATION_COLUMNS and c != "post_id"
+        ]
+        export_cols = input_cols + [c for c in CLASSIFICATION_COLUMNS if c in df.columns]
+
+        classified_mask = df["topics"].astype(str).str.strip() != ""
+        classified_df = df.loc[classified_mask, export_cols].copy()
+        not_classified_df = df.loc[~classified_mask, export_cols].copy()
+
+        temp_path = out_path.with_suffix(".tmp.xlsx")
+
+        def _write(target: Path) -> None:
+            with pd.ExcelWriter(target, engine="openpyxl") as writer:
+                classified_df.to_excel(writer, sheet_name="Retry Classified", index=False)
+                not_classified_df.to_excel(writer, sheet_name="Retry Not Classified", index=False)
+
+        try:
+            _write(temp_path)
+            temp_path.replace(out_path)
+        except Exception:
+            _write(out_path)  # fallback if Windows holds a file lock
+            if temp_path.exists():
+                try:
+                    temp_path.unlink()
+                except Exception:
+                    pass
+
+        return out_path
+
+    except Exception as exc:
+        # Never let this reference file break the main retry save
+        console.print(f"[yellow]⚠️ Could not write separate retry results file: {exc}[/yellow]")
+        return None
 
 
 # ==============================================================================
