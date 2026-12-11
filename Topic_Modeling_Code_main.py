@@ -77,8 +77,8 @@ PROMPT_FILE_PATH = str(BASE_DIR / "prompts" / "MS_ocrevus_topic_sentiment_voice_
 
 # Optional metadata columns that are attached to each post inside the prompt.
 # If the input file's header names change, only update these two values.
-ENTITY_BUCKET_COLUMN = "Entity Bucket"
-DRUG_MENTIONS_COLUMN = "Drug Mentions"
+ENTITY_BUCKET_COLUMN = "entity_bucket"
+DRUG_MENTIONS_COLUMN = "drug_mentions"
 
 # Entity Bucket values that must NOT be written into the prompt (compared case-insensitively
 # after normalising spaces around "/"). For these, the whole Entity Bucket line is skipped.
